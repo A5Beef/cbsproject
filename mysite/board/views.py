@@ -11,6 +11,9 @@ from django.db.models import Q
 from django.db import connection
 from django.conf import settings
 from .encryption import encrypt_message, get_message_content
+import logging
+
+security_logger = logging.getLogger("security")
 
 
 def home(request):
@@ -228,6 +231,7 @@ def search_threads(request):
         "query": search_query
     })
 
+
 class CustomLoginView(LoginView):
 
     def form_valid(self, form):
@@ -237,11 +241,12 @@ class CustomLoginView(LoginView):
 
     def form_invalid(self, form):
         if settings.VULNERABLE_AUTH:
+            # Vulnerable, failed login attempts are not limited
             return super().form_invalid(form)
 
+        # Secure, counts failed login attempts, caps at 5. 5 min cooldown
         username = self.request.POST.get("username", "")
         cache_key = f"login_attempts_{username}"
-
         attempts = cache.get(cache_key, 0) + 1
         cache.set(cache_key, attempts, timeout=300)
 
@@ -249,6 +254,16 @@ class CustomLoginView(LoginView):
             messages.error(
                 self.request,
                 "Too many failed login attempts. Try again in 5 minutes."
+            )
+
+        # Logging failure
+        if settings.VULNERABLE_LOGGING:
+            # Vulnerable, failed login attempts are not logged
+            pass
+        else:
+            # Secure, records failed login attempts
+            security_logger.warning(
+                "Failed login attempt for username: %s", username
             )
 
         return super().form_invalid(form)
