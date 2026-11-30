@@ -24,6 +24,7 @@ FERNET_KEY = os.getenv("FERNET_KEY")
 
 ENCRYPT_MESSAGES = os.getenv("ENCRYPT_MESSAGES", "True").lower() == "true"
 VULNERABLE_SEARCH = os.getenv("VULNERABLE_SEARCH", "False").lower() == "true"
+VULNERABLE_AUTH = os.getenv("VULNERABLE_AUTH", "False").lower() == "true"
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
@@ -140,3 +141,11 @@ MAILERS = {
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 LOGIN_URL = "/login/"
+
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "login_attempt_cache",
+    }
+}

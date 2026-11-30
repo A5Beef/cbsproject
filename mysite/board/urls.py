@@ -9,7 +9,7 @@ urlpatterns = [
 
     path(
         "login/",
-        auth_views.LoginView.as_view(
+        views.CustomLoginView.as_view(
             template_name="board/login.html"
         ),
         name="login"

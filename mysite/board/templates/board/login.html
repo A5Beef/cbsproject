@@ -8,6 +8,15 @@
         {% if form.errors %}
             <p class="notice">Invalid username or password.</p>
         {% endif %}
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+        
         <form method="POST">
             {% csrf_token %}
             {{ form.as_p }}

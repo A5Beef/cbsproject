@@ -4,6 +4,9 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.contrib.auth.views import LoginView
+from django.contrib import messages
+from django.core.cache import cache
 from django.db.models import Q
 from django.db import connection
 from django.conf import settings
@@ -224,3 +227,42 @@ def search_threads(request):
         "threads": threads,
         "query": search_query
     })
+
+class CustomLoginView(LoginView):
+
+    def form_valid(self, form):
+        username = form.cleaned_data.get("username")
+        cache.delete(f"login_attempts_{username}")
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        if settings.VULNERABLE_AUTH:
+            return super().form_invalid(form)
+
+        username = self.request.POST.get("username", "")
+        cache_key = f"login_attempts_{username}"
+
+        attempts = cache.get(cache_key, 0) + 1
+        cache.set(cache_key, attempts, timeout=300)
+
+        if attempts >= 5:
+            messages.error(
+                self.request,
+                "Too many failed login attempts. Try again in 5 minutes."
+            )
+
+        return super().form_invalid(form)
+
+    def post(self, request, *args, **kwargs):
+        if not settings.VULNERABLE_AUTH:
+            username = request.POST.get("username", "")
+            attempts = cache.get(f"login_attempts_{username}", 0)
+
+            if attempts >= 5:
+                messages.error(
+                    request,
+                    "Too many failed login attempts. Try again in 5 minutes."
+                )
+                return self.render_to_response(self.get_context_data())
+
+        return super().post(request, *args, **kwargs)
