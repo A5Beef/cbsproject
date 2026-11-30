@@ -1,11 +1,11 @@
 # Cyber Security Project
 
 This project is a work in progress and will contain five security
-demonstrations. This README currently documents the first three; the remaining
-two will be added as they are developed. Follow these lab steps on a local
+demonstrations. This README currently documents the first four; the remaining
+one will be added as it is developed. Follow these lab steps on a local
 copy of the repository only. Vulnerability 1 is enabled by changing the
-post-ownership checks in the code. Vulnerabilities 2 and 3 are controlled by
-settings in `.env`.
+post-ownership checks in the code. Vulnerabilities 2, 3, and 4 are controlled
+by settings in `.env`.
 
 ## Installation and Setup
 
@@ -53,6 +53,7 @@ settings in `.env`.
    FERNET_KEY=paste_generated_key_here
    ENCRYPT_MESSAGES=True
    VULNERABLE_SEARCH=False
+   VULNERABLE_AUTH=False
    ```
 
    Keep this key unchanged while you have encrypted messages you want to read.
@@ -61,8 +62,12 @@ settings in `.env`.
    ```bash
    cd mysite
    python manage.py migrate
+   python manage.py createcachetable
    python manage.py createsuperuser
    ```
+
+   The cache table stores login-attempt counters. Create it once for a fresh
+   database; you do not need to run this command again after it exists.
 
 7. Start the development server:
    ```bash
@@ -179,3 +184,44 @@ The safe implementation uses Django's ORM in `mysite/board/views.py`:
 ```python
 threads = Thread.objects.filter(title__icontains=search_query)
 ```
+
+## Vulnerability 4: OWASP A07:2021 – Identification and Authentication Failures
+
+This demonstrates unlimited failed login attempts. Without a limit, an
+attacker can repeatedly guess passwords for an account, making automated
+brute-force attacks easier. The vulnerable setting disables the login
+attempt counter; the secure setting temporarily limits failed attempts.
+
+### Enable and demonstrate unlimited attempts
+
+1. Stop the development server.
+2. In the repository-root `.env` file, add or change the setting to:
+   ```env
+   VULNERABLE_AUTH=True
+   ```
+3. Restart the server and open the login page.
+4. Submit the same username with an incorrect password repeatedly. The app
+   continues to accept login attempts without imposing a temporary limit.
+
+### Enable and demonstrate rate limiting
+
+1. Stop the server and set `VULNERABLE_AUTH=False` in the repository-root
+   `.env` file.
+2. Restart the server. Try logging in with the same username and an incorrect
+   password five times. The next login submission for that username is blocked
+   with a message to try again in five minutes.
+3. Wait five minutes after the most recent failed attempt, then try again. A
+   successful login also clears the failed-attempt counter for that username.
+
+The limiter stores a counter in Django's configured database cache, keyed by
+the submitted username. Each failed attempt increments the counter and sets
+its expiry to five minutes. Once the counter reaches five, further login
+submissions for that username are stopped until the counter expires. On a new
+database, create the cache table once with `python manage.py createcachetable`
+from the `mysite` directory.
+
+Rate limiting makes repeated guesses slower; it does not make weak passwords
+safe. Use strong, unique passwords and Django's password hashing to protect
+credentials even if password data is exposed. Multi-factor authentication
+(MFA) adds another check beyond the password. These protections address
+different risks and work best together.
