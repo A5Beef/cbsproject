@@ -85,20 +85,28 @@ def edit_post(request, thread_id, post_id):
         thread=thread,
         )
 
-    if post.author != request.user:
-        if settings.VULNERABLE_LOGGING:
-            #Vulnerable, unauthorized access attempts are not logged
-            pass
-        else:
-            #Secure, records unauthorized access attempts
-            security_logger.warning(
-                "User %s attempted to edit post %d by another user in thread %d",
-                request.user.username,
-                post.id,
-                thread.id
-            )
+    #A01 - Broken Access Control
+    if settings.VULNERABLE_ACCESS_CONTROL:
+        # Vulnerable, no ownership check.
+        pass
+    else:
+        # Secure, only post author can edit post
+        if post.author != request.user:
 
-        return HttpResponseForbidden("You are not allowed to edit this post.")
+            #A09 - Logging
+            if settings.VULNERABLE_LOGGING:
+                #Vulnerable, unauthorized access attempts are not logged
+                pass
+            else:
+                #Secure, records unauthorized access attempts
+                security_logger.warning(
+                    "User %s attempted to edit post %d by another user in thread %d",
+                    request.user.username,
+                    post.id,
+                    thread.id
+                )
+
+            return HttpResponseForbidden("You are not allowed to edit this post.")
 
     return render(request, "board/edit_post.html", {
         "thread": thread,
