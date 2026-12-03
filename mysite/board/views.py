@@ -1,3 +1,4 @@
+from django.http import HttpResponseForbidden
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Message, Thread, Post
 from django.contrib.auth.forms import UserCreationForm
@@ -82,18 +83,22 @@ def edit_post(request, thread_id, post_id):
         Post,
         id=post_id,
         thread=thread,
-
-        # Comment out this filter to demonstrate broken access control.
-        author=request.user
         )
 
-    if request.method == "POST":
-        content = request.POST.get("content")
+    if post.author != request.user:
+        if settings.VULNERABLE_LOGGING:
+            #Vulnerable, unauthorized access attempts are not logged
+            pass
+        else:
+            #Secure, records unauthorized access attempts
+            security_logger.warning(
+                "User %s attempted to edit post %d by another user in thread %d",
+                request.user.username,
+                post.id,
+                thread.id
+            )
 
-        if content:
-            post.content = content
-            post.save()
-            return redirect("thread_detail", thread_id=thread.id)
+        return HttpResponseForbidden("You are not allowed to edit this post.")
 
     return render(request, "board/edit_post.html", {
         "thread": thread,
@@ -240,23 +245,23 @@ class CustomLoginView(LoginView):
         return super().form_valid(form)
 
     def form_invalid(self, form):
-        if settings.VULNERABLE_AUTH:
-            # Vulnerable, failed login attempts are not limited
-            return super().form_invalid(form)
-
-        # Secure, counts failed login attempts, caps at 5. 5 min cooldown
         username = self.request.POST.get("username", "")
-        cache_key = f"login_attempts_{username}"
-        attempts = cache.get(cache_key, 0) + 1
-        cache.set(cache_key, attempts, timeout=300)
 
-        if attempts >= 5:
-            messages.error(
-                self.request,
-                "Too many failed login attempts. Try again in 5 minutes."
-            )
+        # A07: Authentication failure
+        if not settings.VULNERABLE_AUTH:
+            # Secure implementation: Rate limiting
+            cache_key = f"login_attempts_{username}"
+            attempts = cache.get(cache_key, 0) + 1
+            cache.set(cache_key, attempts, timeout=300)
 
-        # Logging failure
+            # Secure, counts failed login attempts, caps at 5. 5 min cooldown
+            if attempts >= 5:
+                messages.error(
+                    self.request,
+                    "Too many failed login attempts. Try again in 5 minutes."
+                )
+
+        # A09: Security logging failure
         if settings.VULNERABLE_LOGGING:
             # Vulnerable, failed login attempts are not logged
             pass
