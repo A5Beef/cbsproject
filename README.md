@@ -1,11 +1,8 @@
 # Cyber Security Project
 
-This project is a work in progress and will contain five security
-demonstrations. This README currently documents the first four; the remaining
-one will be added as it is developed. Follow these lab steps on a local
-copy of the repository only. Vulnerability 1 is enabled by changing the
-post-ownership checks in the code. Vulnerabilities 2, 3, and 4 are controlled
-by settings in `.env`.
+This project demonstrates five security flaws from the OWASP Top 10 2021 list,
+along with fixes. Follow these lab steps on a local copy of the repository
+only. Each demonstration can be enabled or disabled with settings in `.env`.
 
 ## Installation and Setup
 
@@ -51,9 +48,11 @@ by settings in `.env`.
    `.env` file with the generated key and the default secure setting:
    ```env
    FERNET_KEY=paste_generated_key_here
+   VULNERABLE_ACCESS_CONTROL=False
    ENCRYPT_MESSAGES=True
    VULNERABLE_SEARCH=False
    VULNERABLE_AUTH=False
+   VULNERABLE_LOGGING=False
    ```
 
    Keep this key unchanged while you have encrypted messages you want to read.
@@ -81,29 +80,20 @@ by settings in `.env`.
 ## Vulnerability 1: OWASP A01:2021 – Broken Access Control
 
 This demonstrates missing ownership checks on post edit/delete operations.
-The checks are enabled in the starting code; make the following local change
-to turn on the vulnerability.
+The secure setting checks that only the post author can edit or delete it.
 
 ### Enable and demonstrate
 
-1. Open `mysite/board/views.py`.
-2. In **both** `edit_post` and `delete_post`, find the `get_object_or_404`
-   lookup containing this condition:
-   ```python
-   author=request.user
+1. In the repository-root `.env` file, set:
+   ```env
+   VULNERABLE_ACCESS_CONTROL=True
    ```
-   Comment out that line in both functions:
-   ```python
-   # author=request.user
-   ```
-3. Save the file. Django's development server normally reloads automatically;
-   restart it if it does not.
-4. Register two regular users, for example Alice and Bob. Log in as Alice,
-   create a thread, and add a reply.
-5. In Django Admin, open **Board > Posts** and click Alice's reply. Note the
+2. Restart the server. Register two regular users, for example Alice and Bob.
+   Log in as Alice, create a thread, and add a reply.
+3. In Django Admin, open **Board > Posts** and click Alice's reply. Note the
    post ID shown in the Admin page URL. Note the thread ID from the thread's
    URL in the app.
-6. Log in to the app as Bob and open this URL, replacing the IDs with the ones
+4. Log in to the app as Bob and open this URL, replacing the IDs with the ones
    you noted:
    ```text
    http://127.0.0.1:8000/thread/<thread_id>/post/<post_id>/edit/
@@ -112,11 +102,11 @@ to turn on the vulnerability.
    show Bob the Edit link. The corresponding URL ending in `/delete/` also
    allows Bob to reach the delete confirmation page.
 
-### Restore the ownership check
+### Restore the access control
 
-Uncomment `author=request.user` in both lookups in `mysite/board/views.py`.
-With the checks restored, Bob's direct edit/delete URL should return a 404
-instead of allowing access.
+Stop the server and set `VULNERABLE_ACCESS_CONTROL=False` in `.env`, then
+restart it. Bob's direct edit/delete URL should now return a 403 instead of
+allowing access.
 
 ## Vulnerability 2: OWASP A02:2021 – Cryptographic Failures
 
@@ -225,3 +215,26 @@ safe. Use strong, unique passwords and Django's password hashing to protect
 credentials even if password data is exposed. Multi-factor authentication
 (MFA) adds another check beyond the password. These protections address
 different risks and work best together.
+
+## Vulnerability 5: OWASP A09:2021 – Security Logging and Monitoring Failures
+
+This demonstrates missing security logs for failed logins and denied attempts
+to edit or delete another user's post. The app writes these events to
+`mysite/security.log` when logging is enabled.
+
+### Enable and demonstrate missing logs
+
+1. Stop the server and set the following in the repository-root `.env` file:
+   ```env
+   VULNERABLE_LOGGING=True
+   ```
+2. Restart the server and submit a login attempt with an incorrect password.
+3. Check `mysite/security.log`. No new failed-login entry is recorded.
+
+### Restore security logging
+
+1. Stop the server and set `VULNERABLE_LOGGING=False` in `.env`.
+2. Restart the server and submit another incorrect login attempt.
+3. Check `mysite/security.log` again. The failed login is now recorded. When
+   access control is enabled, denied attempts to edit or delete another
+   user's post are also recorded.
