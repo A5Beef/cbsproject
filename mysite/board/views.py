@@ -107,6 +107,14 @@ def edit_post(request, thread_id, post_id):
                 )
 
             return HttpResponseForbidden("You are not allowed to edit this post.")
+    
+    if request.method == "POST":
+        content = request.POST.get("content")
+
+        if content:
+            post.content = content
+            post.save()
+            return redirect("thread_detail", thread_id=thread.id)
 
     return render(request, "board/edit_post.html", {
         "thread": thread,
