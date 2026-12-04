@@ -120,10 +120,30 @@ def delete_post(request, thread_id, post_id):
         Post,
         id=post_id,
         thread=thread,
-
-        # Comment out this filter to demonstrate broken access control.
-        author=request.user
         )
+ 
+    #A01 - Broken Access Control
+    if settings.VULNERABLE_ACCESS_CONTROL:
+        # Vulnerable, no ownership check.
+        pass
+    else:
+        # Secure, only post author can delete post
+        if post.author != request.user:
+
+            #A09 - Logging
+            if settings.VULNERABLE_LOGGING:
+                #Vulnerable, unauthorized access attempts are not logged
+                pass
+            else:
+                #Secure, records unauthorized access attempts
+                security_logger.warning(
+                    "User %s attempted to delete post %d by another user in thread %d",
+                    request.user.username,
+                    post.id,
+                    thread.id
+                )
+
+            return HttpResponseForbidden("You are not allowed to delete this post.")
 
     if request.method == "POST":
         post.delete()
