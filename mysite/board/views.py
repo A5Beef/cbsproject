@@ -205,7 +205,7 @@ def send_message(request):
                 sender=request.user,
                 recipient=recipient,
                 content=content,
-                is_encrypted=settings.ENCRYPT_MESSAGES
+                is_encrypted=not settings.VULNERABLE_ENCRYPTION
             )
 
             return redirect("sent_messages")
