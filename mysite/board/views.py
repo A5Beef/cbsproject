@@ -193,7 +193,12 @@ def send_message(request):
         if recipient_id and content:
             recipient = get_object_or_404(User, id=recipient_id)
 
-            if settings.ENCRYPT_MESSAGES:
+            #A02 - Cryptographic Failures
+            if settings.VULNERABLE_ENCRYPTION:
+                #Vulnerable, messages are stored in plaintext
+                pass
+            else:
+                #Secure, messages are encrypted before storage
                 content = encrypt_message(content)
 
             Message.objects.create(

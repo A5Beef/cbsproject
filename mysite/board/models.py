@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.conf import settings
 
 
 class Thread(models.Model):
@@ -45,7 +46,7 @@ class Message(models.Model):
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
-    is_encrypted = models.BooleanField(default=False)
+    is_encrypted =not settings.VULNERABLE_ENCRYPTION
 
     def __str__(self):
         return f"Message from {self.sender} to {self.recipient}"
