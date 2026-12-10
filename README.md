@@ -1,8 +1,8 @@
-# Cyber Security Project
+# VulnerableBoard - Cyber Security Project
 
-This project demonstrates five security flaws from the OWASP Top 10 2021 list,
-along with fixes. Follow these lab steps on a local copy of the repository
-only. Each demonstration can be enabled or disabled with settings in `.env`.
+VulnerableBoard is a small Django discussion board used to demonstrate five security flaws from the OWASP Top 10 2021 list. Each flaw has a vulnerable mode and a fixed mode, controlled through settings in the .env file.
+
+Run the demonstrations on a local copy of the project.
 
 ## Installation and Setup
 
@@ -13,7 +13,7 @@ only. Each demonstration can be enabled or disabled with settings in `.env`.
 
 ### Setup
 
-1. Clone the repository and enter its root directory:
+1. Clone the repository:
    ```bash
    git clone https://github.com/A5Beef/cbsproject.git
    cd cbsproject
@@ -21,15 +21,18 @@ only. Each demonstration can be enabled or disabled with settings in `.env`.
 
 2. Create and activate a virtual environment:
    ```bash
-   python3 -m venv venv
+   python -m venv venv
    ```
 
    Linux/macOS:
    ```bash
    source venv/bin/activate
    ```
-
-   Windows:
+   Windows PowerShell:
+   ```powershell
+   .venv\Scripts\Activate.ps1
+   ```
+   Windows Git Bash:
    ```powershell
    source venv\Scripts\activate
    ```
@@ -44,20 +47,21 @@ only. Each demonstration can be enabled or disabled with settings in `.env`.
    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
    ```
 
-5. In the repository root (the directory containing `README.md`), create a
-   `.env` file with the generated key and the default secure setting:
+5. Create a .env file in the repository root:
    ```env
    FERNET_KEY=paste_generated_key_here
    VULNERABLE_ACCESS_CONTROL=False
-   ENCRYPT_MESSAGES=True
+   VULNERABLE_ENCRYPTION=False
    VULNERABLE_SEARCH=False
    VULNERABLE_AUTH=False
    VULNERABLE_LOGGING=False
    ```
 
-   Keep this key unchanged while you have encrypted messages you want to read.
+   These are the default settings, with the fixes enabled. Set a VULNERABLE_... option to True to demonstrate that flaw, and to False to use the fix.
 
-6. Enter the Django project, migrate the database, and create an admin account:
+   Keep the same FERNET_KEY if you want to read messages that have already been encrypted. Do not share or commit your .env file.
+
+6. Run the database migrations and create an admin account:
    ```bash
    cd mysite
    python manage.py migrate
@@ -65,176 +69,152 @@ only. Each demonstration can be enabled or disabled with settings in `.env`.
    python manage.py createsuperuser
    ```
 
-   The cache table stores login-attempt counters. Create it once for a fresh
-   database; you do not need to run this command again after it exists.
-
-7. Start the development server:
+7. Start the server:
    ```bash
    python manage.py runserver
    ```
 
-   Open the app at `http://127.0.0.1:8000/` and Django Admin at
-   `http://127.0.0.1:8000/admin/`. Use the superuser credentials for Admin.
-   Register regular users through the app for the demonstrations.
+   Website: http://127.0.0.1:8000/
+   Admin: http://127.0.0.1:8000/admin/
 
-## Vulnerability 1: OWASP A01:2021 – Broken Access Control
+### Vulnerabilities
 
-This demonstrates missing ownership checks on post edit/delete operations.
-The secure setting checks that only the post author can edit or delete it.
+The demonstrations can be switched between vulnerable and fixed behaviour using the settings in .env. Set a setting to True to enable the vulnerable implementation and False to use the fix. Restart the server after changing settings.
 
-### Enable and demonstrate
+## A01 – Broken Access Control
 
-1. In the repository-root `.env` file, set:
-   ```env
-   VULNERABLE_ACCESS_CONTROL=True
-   ```
-2. Restart the server. Register two regular users, for example Alice and Bob.
-   Log in as Alice, create a thread, and add a reply.
-3. In Django Admin, open **Board > Posts** and click Alice's reply. Note the
-   post ID shown in the Admin page URL. Note the thread ID from the thread's
-   URL in the app.
-4. Log in to the app as Bob and open this URL, replacing the IDs with the ones
-   you noted:
-   ```text
-   http://127.0.0.1:8000/thread/<thread_id>/post/<post_id>/edit/
-   ```
-   The page lets Bob edit Alice's reply even though the thread page does not
-   show Bob the Edit link. The corresponding URL ending in `/delete/` also
-   allows Bob to reach the delete confirmation page.
+Flaw: The edit and delete views did not properly check whether the logged-in user owned a post. This meant another user could access these actions by entering the URL directly, even if the website did not show them an Edit or Delete link.
 
-### Restore the access control
+Location: board/views.py, edit_post and delete_post.
 
-Stop the server and set `VULNERABLE_ACCESS_CONTROL=False` in `.env`, then
-restart it. Bob's direct edit/delete URL should now return a 403 instead of
-allowing access.
+Demonstration:
 
-## Vulnerability 2: OWASP A02:2021 – Cryptographic Failures
+1. Set VULNERABLE_ACCESS_CONTROL=True in .env and restart the server.
 
-This demonstrates a different issue: private-message content is stored in
-plaintext when encryption is disabled. A person with database access can read
-that content without using the app's message permissions. Encryption is
-controlled by `.env`; a valid `FERNET_KEY` is required when it is enabled.
+2. Create two regular users, for example Alice and Bob.
 
-### Demonstrate plaintext storage
+3. Log in as Alice and create a thread with a reply.
 
-1. Stop the development server.
-2. In the repository-root `.env` file, change the setting to:
-   ```env
-   ENCRYPT_MESSAGES=False
-   ```
-3. Restart the server and log in to the app as one regular user. Send a new
-   private message to the other user.
-4. Open Django Admin, select **Board > Messages**, and click the message you
-   just sent.
-5. The **Content** field shows the message in readable plaintext.
+4. Find the post ID and thread ID. The post ID can be seen in its Django Admin page URL, and the thread ID is in the thread's website URL.
 
-### Enable encryption and compare
+5. Log in as Bob and enter the edit URL, replacing the IDs:
 
-1. Stop the server and set `ENCRYPT_MESSAGES=True` in `.env`. Keep the same
-   valid `FERNET_KEY`.
-2. Restart the server and send a **new** private message.
-3. Open that message in Django Admin. Its **Content** field is encrypted
-   ciphertext; open the message in the app to see the original text.
+http://127.0.0.1:8000/thread/<thread_id>/post/<post_id>/edit/
 
-The setting affects newly sent messages only. Changing it does not convert
-existing messages, so use a new message for each comparison.
+6. Bob can access the edit action for Alice's post. The corresponding delete URL can also be used to access the delete action.
 
-## Vulnerability 3: OWASP A03:2021 – Injection
+Fix:
 
-This demonstrates SQL injection in the thread-title search. When the
-vulnerable setting is enabled, the search term is concatenated directly into a
-SQL query. The default setting uses Django's ORM, which safely handles the
-search term.
+Set VULNERABLE_ACCESS_CONTROL=False and restart the server. The backend now checks that the post belongs to the logged-in user. If Bob tries to edit or delete Alice's post, the request is rejected with a 403 Forbidden response.
 
-### Enable and demonstrate
+Hiding the buttons in the website is not enough by itself. The ownership check must happen in the backend.
 
-1. Stop the development server.
-2. In the repository-root `.env` file, add or change the setting to:
-   ```env
-   VULNERABLE_SEARCH=True
-   ```
-3. Restart the server and open **Search discussions** in the app.
-4. Search for a title that does not match any thread and note that there are
-   no results.
-5. Search for this input:
-   ```text
-   ' OR '1'='1' --
-   ```
-   The injected condition is always true, so the vulnerable query returns all
-   threads, including those whose titles do not match the search.
+Screenshots: screenshots/flaw-1-before-... and screenshots/flaw-1-after-... for the before-and-after demonstrations of editing and deleting posts.
 
-### Restore the safe search
+## A02 - Cryptographic Failures
 
-1. Stop the server and set `VULNERABLE_SEARCH=False` in the repository-root
-   `.env` file.
-2. Restart the server and repeat the search. The input is now treated as
-   ordinary text, and only matching titles are returned.
+Flaw: Private messages were stored as readable plaintext in the database when encryption was disabled. Someone who gained access to the database could read the message content without using the website's message permissions.
 
-The safe implementation uses Django's ORM in `mysite/board/views.py`:
-```python
+Location: mysite/board/views.py and mysite/board/encryption.py
+
+Demonstration: 
+
+1. Set VULNERABLE_ENCRYPTION=True in .env and restart the server.
+
+2. Log in as a regular user and send a new private message to another user.
+
+3. Open Django Admin and go to Board > Messages.
+
+4. Open the message. Its Content field is stored as readable text.
+
+Fix: Set VULNERABLE_ENCRYPTION=False and restart the server. Send a new private message and check it in Django Admin. Its Content field should now contain encrypted text instead of readable plaintext. The website decrypts the message for the intended recipient using the Fernet key.
+
+The setting affects new messages only. Changing it does not encrypt messages that were already stored. Use a new message when comparing the two modes.
+
+Encryption at rest helps protect database contents if the database is accessed without the encryption key. It does not protect messages if the running application or the key itself is compromised.
+
+Screenshots: screenshots/flaw-2-before... and flaw-2-after...
+
+## A03 – Injection
+
+Flaw: The thread search used raw SQL and inserted the user's search input directly into the query. This made it possible to change the meaning of the SQL query through the search field.
+
+Location: board/views.py
+
+Demonstration: 
+
+1. Set VULNERABLE_SEARCH=True in .env and restart the server.
+
+2. Open the discussion search page.
+
+3. Search for a title that does not exist and note that there are no results.
+
+4. Search for:
+```sql
+' OR '1'='1' --
+```
+
+5. The injected condition is always true, so the vulnerable search returns all threads instead of only matching titles.
+
+Fix:
+
+Set VULNERABLE_SEARCH=False and restart the server. The search now uses Django's ORM:
+
+```bash
 threads = Thread.objects.filter(title__icontains=search_query)
 ```
 
-## Vulnerability 4: OWASP A07:2021 – Identification and Authentication Failures
+The ORM safely handles the search input as data rather than treating it as part of the SQL command. Repeating the same search input should no longer return every thread.
 
-This demonstrates unlimited failed login attempts. Without a limit, an
-attacker can repeatedly guess passwords for an account, making automated
-brute-force attacks easier. The vulnerable setting disables the login
-attempt counter; the secure setting temporarily limits failed attempts.
+Screenshots: screenshots/flaw-3-before-... and screenshots/flaw-3-after-...
 
-### Enable and demonstrate unlimited attempts
+## A07 – Identification and Authentication Failures
 
-1. Stop the development server.
-2. In the repository-root `.env` file, add or change the setting to:
-   ```env
-   VULNERABLE_AUTH=True
-   ```
-3. Restart the server and open the login page.
-4. Submit the same username with an incorrect password repeatedly. The app
-   continues to accept login attempts without imposing a temporary limit.
+Flaw: The login page allowed unlimited failed login attempts. This makes automated password guessing easier because there is no temporary restriction on repeated attempts.
 
-### Enable and demonstrate rate limiting
+Location: mysite/board/views.py and mysite/mysite/settings.py
 
-1. Stop the server and set `VULNERABLE_AUTH=False` in the repository-root
-   `.env` file.
-2. Restart the server. Try logging in with the same username and an incorrect
-   password five times. The next login submission for that username is blocked
-   with a message to try again in five minutes.
-3. Wait five minutes after the most recent failed attempt, then try again. A
-   successful login also clears the failed-attempt counter for that username.
+Demonstration:
 
-The limiter stores a counter in Django's configured database cache, keyed by
-the submitted username. Each failed attempt increments the counter and sets
-its expiry to five minutes. Once the counter reaches five, further login
-submissions for that username are stopped until the counter expires. On a new
-database, create the cache table once with `python manage.py createcachetable`
-from the `mysite` directory.
+1. Set VULNERABLE_AUTH=True in .env and restart the server.
 
-Rate limiting makes repeated guesses slower; it does not make weak passwords
-safe. Use strong, unique passwords and Django's password hashing to protect
-credentials even if password data is exposed. Multi-factor authentication
-(MFA) adds another check beyond the password. These protections address
-different risks and work best together.
+2. Open the login page.
 
-## Vulnerability 5: OWASP A09:2021 – Security Logging and Monitoring Failures
+3. Enter a username and an incorrect password repeatedly.
 
-This demonstrates missing security logs for failed logins and denied attempts
-to edit or delete another user's post. The app writes these events to
-`mysite/security.log` when logging is enabled.
+4. The application does not impose a temporary limit on the attempts.
 
-### Enable and demonstrate missing logs
+Fix: 
 
-1. Stop the server and set the following in the repository-root `.env` file:
-   ```env
-   VULNERABLE_LOGGING=True
-   ```
-2. Restart the server and submit a login attempt with an incorrect password.
-3. Check `mysite/security.log`. No new failed-login entry is recorded.
+Set VULNERABLE_AUTH=False and restart the server. After five failed attempts for the same username, further login submissions for that username are blocked for five minutes. A successful login clears the counter.
 
-### Restore security logging
+The attempt counter is stored using Django's database cache. For a fresh database, create its table with:
 
-1. Stop the server and set `VULNERABLE_LOGGING=False` in `.env`.
-2. Restart the server and submit another incorrect login attempt.
-3. Check `mysite/security.log` again. The failed login is now recorded. When
-   access control is enabled, denied attempts to edit or delete another
-   user's post are also recorded.
+```bash
+python manage.py createcachetable
+```
+
+This rate limit makes repeated password guessing slower, but it is not a complete production-grade login protection system. For example, it is based on the submitted username and does not provide additional IP-based or distributed rate limiting.
+
+Screenshots: screenshots/flaw-4-before-... and screenshots/flaw-4-after-...
+
+## A09 – Security Logging and Monitoring Failures
+
+Flaw: Important security events were not recorded. These include failed login attempts and attempts to edit or delete another user's post when access control blocks the request.
+
+Location: board/views.py and mysite/settings.py
+
+Demonstration: 
+
+1. Set VULNERABLE_LOGGING=True in .env and restart the server.
+
+2. Submit a login attempt with an incorrect password.
+
+3. Check mysite/security.log. No new failed-login entry should be recorded.
+
+Fix: Set VULNERABLE_LOGGING=False and restart the server. Submit another incorrect login attempt and check mysite/security.log. The failed login should now be recorded.
+
+When VULNERABLE_ACCESS_CONTROL=False, denied attempts to edit or delete another user's post are also logged. The application records security events without logging passwords, private message contents, or encryption keys.
+
+Screenshots: screenshots/flaw-5-before-... and screenshots/flaw-5-after-...
+
